@@ -165,52 +165,60 @@
         pesan + '</strong><small>Silakan muat ulang halaman beberapa saat lagi.</small></div></div>';
     }
 
-    function muatDaftarLink() {
-      tampilkanStatus("Mengambil daftar informasi cuti...");
+    
+function muatDaftarLink() {
+  tampilkanStatus("Mengambil daftar informasi cuti...");
 
-      const callbackName = "terimaDaftarCutiRPO";
-      window[callbackName] = function(data) {
-        if (Array.isArray(data)) {
-          periodeCuti = data;
-          renderPeriode();
-        } else {
-          tampilkanStatus("Data dari spreadsheet belum dapat dibaca.");
-        }
-        delete window[callbackName];
-        document.getElementById("rpo-api-script")?.remove();
-      };
+  const callbackName = "rpoCallback_" + Date.now();
+  const script = document.createElement("script");
+  let selesai = false;
 
-      const script = document.createElement("script");
-      script.id = "rpo-api-script";
-      script.src = API_URL + "?callback=" + callbackName + "&t=" + Date.now();
-      let selesai = false;
-      const timeout = setTimeout(function() {
-        if (selesai) return;
-        selesai = true;
-        tampilkanStatus("Koneksi membutuhkan waktu lebih lama. Silakan muat ulang halaman.");
-        delete window[callbackName];
-        script.remove();
-      }, 15000);
+  function bersihkan() {
+    clearTimeout(timeout);
+    delete window[callbackName];
+    script.remove();
+  }
 
-      const callbackAsli = window[callbackName];
-      window[callbackName] = function(data) {
-        if (selesai) return;
-        selesai = true;
-        clearTimeout(timeout);
-        callbackAsli(data);
-      };
+  const timeout = setTimeout(function() {
+    if (selesai) return;
+    selesai = true;
+    bersihkan();
+    tampilkanStatus("Koneksi ke sumber informasi mengalami timeout.");
+  }, 20000);
 
-      script.onerror = function() {
-        if (selesai) return;
-        selesai = true;
-        clearTimeout(timeout);
-        tampilkanStatus("Gagal menghubungkan ke sumber informasi.");
-        delete window[callbackName];
-        script.remove();
-      };
-      document.body.appendChild(script);
+  window[callbackName] = function(data) {
+    if (selesai) return;
+    selesai = true;
+    bersihkan();
+
+    if (Array.isArray(data)) {
+      periodeCuti = data;
+      renderPeriode();
+    } else {
+      tampilkanStatus("Data dari spreadsheet belum dapat dibaca.");
     }
+  };
 
+  script.src = API_URL +
+    "?callback=" + encodeURIComponent(callbackName) +
+    "&t=" + Date.now();
+
+  script.onerror = function() {
+    if (selesai) return;
+    selesai = true;
+    bersihkan();
+    tampilkanStatus("Browser gagal memuat data dari Google Apps Script.");
+  };
+
+  script.onload = function() {
+    if (selesai) return;
+    selesai = true;
+    bersihkan();
+    tampilkanStatus("Google Apps Script merespons, tetapi data tidak diterima.");
+  };
+
+  document.body.appendChild(script);
+}
     document.getElementById("search-period").addEventListener("input", function() {
       kataKunci = this.value.trim().toLowerCase();
       renderPeriode();
