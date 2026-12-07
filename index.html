@@ -165,7 +165,6 @@
         pesan + '</strong><small>Silakan muat ulang halaman beberapa saat lagi.</small></div></div>';
     }
 
-    
 function muatDaftarLink() {
   tampilkanStatus("Mengambil daftar informasi cuti...");
 
@@ -173,18 +172,18 @@ function muatDaftarLink() {
   const script = document.createElement("script");
   let selesai = false;
 
+  const timeout = setTimeout(function() {
+    if (selesai) return;
+    selesai = true;
+    bersihkan();
+    tampilkanStatus("Waktu koneksi habis. Silakan coba lagi.");
+  }, 20000);
+
   function bersihkan() {
     clearTimeout(timeout);
     delete window[callbackName];
     script.remove();
   }
-
-  const timeout = setTimeout(function() {
-    if (selesai) return;
-    selesai = true;
-    bersihkan();
-    tampilkanStatus("Koneksi ke sumber informasi mengalami timeout.");
-  }, 20000);
 
   window[callbackName] = function(data) {
     if (selesai) return;
@@ -194,27 +193,25 @@ function muatDaftarLink() {
     if (Array.isArray(data)) {
       periodeCuti = data;
       renderPeriode();
-    } else {
-      tampilkanStatus("Data dari spreadsheet belum dapat dibaca.");
+      return;
     }
+
+    tampilkanStatus(
+      data && data.error
+        ? "Kesalahan sumber data: " + data.error
+        : "Format data tidak sesuai."
+    );
   };
 
   script.src = API_URL +
-    "?callback=" + encodeURIComponent(callbackName) +
+    "?callback=" + callbackName +
     "&t=" + Date.now();
 
   script.onerror = function() {
     if (selesai) return;
     selesai = true;
     bersihkan();
-    tampilkanStatus("Browser gagal memuat data dari Google Apps Script.");
-  };
-
-  script.onload = function() {
-    if (selesai) return;
-    selesai = true;
-    bersihkan();
-    tampilkanStatus("Google Apps Script merespons, tetapi data tidak diterima.");
+    tampilkanStatus("Browser gagal memuat Google Apps Script.");
   };
 
   document.body.appendChild(script);
